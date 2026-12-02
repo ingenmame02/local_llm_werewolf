@@ -45,6 +45,8 @@ def create_game(
             replace(config, **overrides) for config in player_configs
         )
     roles = list(INITIAL_ROLES)
+    if len(player_configs) == 9:
+        roles.append(Role.VILLAGER)
     random.Random(seed).shuffle(roles)
 
     players = [
@@ -52,6 +54,7 @@ def create_game(
             name=config.name,
             model=config.model,
             role=role,
+            backend=config.backend,
             num_ctx=config.num_ctx,
             max_num_ctx=config.max_num_ctx,
             recommended_num_ctx=config.recommended_num_ctx,

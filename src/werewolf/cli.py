@@ -43,6 +43,7 @@ from werewolf import (
     parse_action_num_predict_pairs,
     parse_thinking_by_action_pairs,
 )
+from .llama_cpp import HybridClient, LlamaCppClient
 from werewolf.self_consistency import SelfConsistencyGuard
 from werewolf.engine import UNVERIFIED_HYPOTHESIS_AS_FACT
 from werewolf.discussion_format import (
@@ -3735,22 +3736,61 @@ def run_cli_game(args: argparse.Namespace) -> int:
         flush_pending_claims()
 
     # クライアントとポリシーの設定
-    client: OllamaClient | None = None
+    client: OllamaClient | LlamaCppClient | HybridClient | None = None
     actions: ActionPolicy
     active_call: dict[str, object] | None = None
-    if args.mode == "ollama":
-        client = OllamaClient(base_url=args.base_url, timeout=args.timeout, max_retries=2)
-        if not client.ping():
-            err_msg = f"Ollamaサーバー（{args.base_url}）に接続できません。Ollamaが起動しているか確認してください。"
-            print_banner(f"[エラー] {err_msg}")
-            logger.finalize(state, traces=None, error=err_msg)
-            print(f"ログを保存しました: {logger.log_file}")
-            return 1
-        # TASK-065: ゲーム開始前に実効コンテキストの証拠を1度だけ集める。設定値（configured）と
-        # サーバー観測値・ロード実測の不一致を、約360秒のtimeoutのあとで初めて知る状態を避ける。
-        # 方策 cap のときだけ採用値を安全側へ縮め（warnは警告のみで送信値は不変）、議論本文へは
-        # 何も書かない。診断が取れなくてもゲームはそのまま続行する。
-        run_context_integrity_preflight(client, state, logger)
+    if args.mode in ("ollama", "llamacpp", "hybrid"):
+        if args.mode == "hybrid":
+            ollama_client = OllamaClient(
+                base_url=args.base_url,
+                timeout=args.timeout,
+                max_retries=2,
+                unload_on_switch=True,
+            )
+            llamacpp_url = getattr(args, "llamacpp_url", "http://localhost:8080")
+            llamacpp_client = LlamaCppClient(base_url=llamacpp_url, timeout=args.timeout, max_retries=2)
+            if not ollama_client.ping():
+                err_msg = f"Ollamaサーバー（{args.base_url}）に接続できません。Ollamaが起動しているか確認してください。"
+                print_banner(f"[エラー] {err_msg}")
+                logger.finalize(state, traces=None, error=err_msg)
+                print(f"ログを保存しました: {logger.log_file}")
+                return 1
+            if not llamacpp_client.ping():
+                err_msg = f"llama.cppサーバー（{llamacpp_url}）に接続できません。llama-serverが起動しているか確認してください。"
+                print_banner(f"[エラー] {err_msg}")
+                logger.finalize(state, traces=None, error=err_msg)
+                print(f"ログを保存しました: {logger.log_file}")
+                return 1
+            model_backends = {
+                player.model: player.backend
+                for player in state.players
+                if getattr(player, "backend", None) in ("ollama", "llamacpp")
+            }
+            client = HybridClient(
+                ollama_client=ollama_client,
+                llamacpp_client=llamacpp_client,
+                model_backends=model_backends,
+            )
+            run_context_integrity_preflight(ollama_client, state, logger)
+        elif args.mode == "llamacpp":
+            llamacpp_url = getattr(args, "llamacpp_url", "http://localhost:8080")
+            client = LlamaCppClient(base_url=llamacpp_url, timeout=args.timeout, max_retries=2)
+            if not client.ping():
+                err_msg = f"llama.cppサーバー（{llamacpp_url}）に接続できません。llama-serverが起動しているか確認してください。"
+                print_banner(f"[エラー] {err_msg}")
+                logger.finalize(state, traces=None, error=err_msg)
+                print(f"ログを保存しました: {logger.log_file}")
+                return 1
+        else:
+            client = OllamaClient(base_url=args.base_url, timeout=args.timeout, max_retries=2)
+            if not client.ping():
+                err_msg = f"Ollamaサーバー（{args.base_url}）に接続できません。Ollamaが起動しているか確認してください。"
+                print_banner(f"[エラー] {err_msg}")
+                logger.finalize(state, traces=None, error=err_msg)
+                print(f"ログを保存しました: {logger.log_file}")
+                return 1
+            # TASK-065: ゲーム開始前に実効コンテキストの証拠を1度だけ集める。
+            run_context_integrity_preflight(client, state, logger)
         def on_action_event(event: dict[str, object]) -> None:
             nonlocal active_call
             if event["type"] == "llm_action_started":
@@ -3948,9 +3988,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run Werewolf Game CLI")
     parser.add_argument(
         "--mode",
-        choices=["mock", "ollama"],
+        choices=["mock", "ollama", "llamacpp", "hybrid"],
         default="mock",
-        help="Game execution mode ('mock' or 'ollama')",
+        help="Game execution mode ('mock', 'ollama', 'llamacpp', or 'hybrid')",
+    )
+    parser.add_argument(
+        "--llamacpp-url",
+        default="http://localhost:8080",
+        help="llama.cpp (llama-server) OpenAI-compatible API base URL",
     )
     parser.add_argument(
         "--models-file",

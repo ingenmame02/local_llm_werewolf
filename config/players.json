@@ -141,6 +141,23 @@
         "co_correction": 640
       },
       "response_language": "日本語"
+    },
+    {
+      "name": "Player 9",
+      "model": "models--ggml-org--Inkling-2-Mini-GGUF",
+      "backend": "llamacpp",
+      "num_ctx": 16384,
+      "personality_profile": "none",
+      "num_predict": 2048,
+      "num_predict_by_action": {
+        "discussion": 3072,
+        "wolf_discussion": 1536,
+        "attack": 768,
+        "seer": 768,
+        "vote": 1024,
+        "co_correction": 640
+      },
+      "response_language": "日本語"
     }
   ]
 }

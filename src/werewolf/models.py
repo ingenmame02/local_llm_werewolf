@@ -113,6 +113,7 @@ class Player:
     model: str
     role: Role
     is_alive: bool = True
+    backend: str | None = None
     partner: str | None = None
     num_ctx: int | None = None
     timeout: float | None = None

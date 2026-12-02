@@ -147,6 +147,7 @@ class OllamaClient:
         max_retries: int = 2,
         timeout_retries: int = 1,
         transport: Transport | None = None,
+        unload_on_switch: bool = False,
     ) -> None:
         if timeout <= 0:
             raise ValueError("Timeout must be greater than zero.")
@@ -167,6 +168,33 @@ class OllamaClient:
         self.timeout_retries = timeout_retries
         self._transport = transport or _urlopen_transport
         self._modelfile_context_cache: dict[str, int | None] = {}
+        self.unload_on_switch = unload_on_switch
+        self._active_model: str | None = None
+
+    def unload_model(self, model: str) -> bool:
+        """Ollama に keep_alive=0 を送信して指定モデルを VRAM からアンロードする。"""
+        if not model or not model.strip():
+            return False
+        payload = {
+            "model": model,
+            "messages": [],
+            "keep_alive": 0,
+            "stream": False,
+        }
+        body = json.dumps(payload).encode("utf-8")
+        request = Request(
+            self.endpoint,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            self._transport(request, min(self.timeout, 10.0))
+            if self._active_model == model:
+                self._active_model = None
+            return True
+        except Exception:
+            return False
 
     def ping(self) -> bool:
         request = Request(self.tags_endpoint, headers={"Content-Type": "application/json"}, method="GET")
@@ -207,6 +235,9 @@ class OllamaClient:
     ) -> str:
         if not model.strip():
             raise ValueError("Model name cannot be empty.")
+        if self.unload_on_switch and self._active_model and self._active_model != model:
+            self.unload_model(self._active_model)
+        self._active_model = model
         payload: dict[str, object] = {
             "model": model,
             "messages": messages,

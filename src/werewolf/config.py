@@ -278,6 +278,7 @@ class PlayerConfig:
     top_p: float | None = None
     top_k: int | None = None
     repeat_penalty: float | None = None
+    backend: str | None = None
 
     def __post_init__(self) -> None:
         # TASK-044: 個性プロファイルはここで検証する（自由モード free を含む）。
@@ -480,11 +481,16 @@ def load_player_configs(
                 top_p=sampling["top_p"],
                 top_k=sampling["top_k"],
                 repeat_penalty=sampling["repeat_penalty"],
+                backend=(
+                    entry.get("backend").strip().lower()
+                    if isinstance(entry.get("backend"), str) and entry.get("backend").strip()
+                    else None
+                ),
             )
         )
 
-    if len(players) != 8:
-        raise ValueError(f"Expected exactly 8 player configurations, got {len(players)}.")
+    if len(players) not in (8, 9):
+        raise ValueError(f"Expected 8 or 9 player configurations, got {len(players)}.")
     if len({player.name for player in players}) != len(players):
         raise ValueError("Player names must be unique.")
 
