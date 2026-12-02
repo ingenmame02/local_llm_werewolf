@@ -157,6 +157,7 @@ ROLE_NAMES_JA = {
     Role.WOLF: "人狼",
     Role.MADMAN: "狂人",
     Role.SEER: "占い師",
+    Role.MEDIUM: "霊媒師",
     Role.VILLAGER: "村人",
 }
 
@@ -3838,6 +3839,7 @@ def run_cli_game(args: argparse.Namespace) -> int:
 
             # 2. 夜フェーズ（占い師）
             engine.run_seer_phase()
+            engine.run_medium_phase()
             logger.append_record({
                 "type": "seer_results",
                 "day": state.day,

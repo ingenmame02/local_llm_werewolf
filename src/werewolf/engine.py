@@ -540,6 +540,10 @@ class ActionPolicy(Protocol):
         self, seer: str, candidates: tuple[str, ...], results: tuple[tuple[str, str], ...]
     ) -> str: ...
 
+    def choose_medium_target(
+        self, medium: str, candidates: tuple[str, ...], results: tuple[tuple[str, str], ...]
+    ) -> str: ...
+
     def discuss(
         self, player: str, day: int, alive: tuple[str, ...], history: tuple[Message, ...]
     ) -> str: ...
@@ -562,6 +566,11 @@ class MockActions:
 
     def choose_seer_target(
         self, seer: str, candidates: tuple[str, ...], results: tuple[tuple[str, str], ...]
+    ) -> str:
+        return candidates[0]
+
+    def choose_medium_target(
+        self, medium: str, candidates: tuple[str, ...], results: tuple[tuple[str, str], ...]
     ) -> str:
         return candidates[0]
 
@@ -1174,10 +1183,39 @@ class GameEngine:
 
     def run_medium_phase(self) -> None:
         self.state.phase = Phase.NIGHT_MEDIUM
+        if self.event_callback is not None:
+            self.event_callback(
+                {
+                    "type": "medium_phase_started",
+                    "day": self.state.day,
+                    "phase": self.state.phase.value,
+                    "private": True,
+                }
+            )
         if self.state.day <= 1:
+            if self.event_callback is not None:
+                self.event_callback(
+                    {
+                        "type": "medium_phase_skipped",
+                        "day": self.state.day,
+                        "phase": self.state.phase.value,
+                        "reason": "first_night_no_medium_result",
+                        "private": True,
+                    }
+                )
             return
         mediums = self._living_by_role(Role.MEDIUM)
         if not mediums:
+            if self.event_callback is not None:
+                self.event_callback(
+                    {
+                        "type": "medium_phase_skipped",
+                        "day": self.state.day,
+                        "phase": self.state.phase.value,
+                        "reason": "medium_dead_or_missing",
+                        "private": True,
+                    }
+                )
             return
         medium = mediums[0]
         dead_pool: list[str] = []
@@ -1186,6 +1224,17 @@ class GameEngine:
                 dead_pool.append(name)
         candidates = tuple(dead_pool)
         if not candidates:
+            if self.event_callback is not None:
+                self.event_callback(
+                    {
+                        "type": "medium_phase_skipped",
+                        "day": self.state.day,
+                        "phase": self.state.phase.value,
+                        "medium": medium.name,
+                        "reason": "no_dead_candidate",
+                        "private": True,
+                    }
+                )
             return
         target = self.actions.choose_medium_target(
             medium.name,
@@ -1208,6 +1257,18 @@ class GameEngine:
                 evidence_id=f"medium-result-day-{self.state.day}-{target}",
             )
         )
+        if self.event_callback is not None:
+            self.event_callback(
+                {
+                    "type": "medium_result",
+                    "day": self.state.day,
+                    "phase": self.state.phase.value,
+                    "medium": medium.name,
+                    "target": target,
+                    "result": result,
+                    "private": True,
+                }
+            )
 
     def run_seer_phase(self) -> None:
         self.state.phase = Phase.NIGHT_SEER

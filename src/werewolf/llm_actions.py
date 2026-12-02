@@ -1306,6 +1306,7 @@ class OllamaActions(ActionPolicy):
             eligible_candidates,
             prompt_ctx,
             started_at,
+            allow_dead=True,
             budget_key="seer",
         )
 
@@ -2072,9 +2073,14 @@ class OllamaActions(ActionPolicy):
         forbid_self: bool = False,
         forbidden: tuple[str, ...] = (),
         budget_key: str = "vote",
+        allow_dead: bool = False,
     ) -> str:
         valid_candidates = self._valid_candidates(
-            actor, candidates, forbid_self=forbid_self, forbidden=forbidden
+            actor,
+            candidates,
+            forbid_self=forbid_self,
+            forbidden=forbidden,
+            allow_dead=allow_dead,
         )
         if not valid_candidates:
             raise ValueError(f"No valid candidates for {action.value} by {actor.name}.")
@@ -2347,12 +2353,13 @@ class OllamaActions(ActionPolicy):
         candidates: tuple[str, ...],
         forbid_self: bool = False,
         forbidden: tuple[str, ...] = (),
+        allow_dead: bool = False,
     ) -> tuple[str, ...]:
         alive = set(self.state.alive_players)
         return tuple(
             candidate
             for candidate in candidates
-            if candidate in alive
+            if (allow_dead or candidate in alive)
             and candidate not in forbidden
             and (not forbid_self or candidate != actor.name)
         )

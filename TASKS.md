@@ -3033,3 +3033,7 @@ CLIのカテゴリ集計。`python -m pytest -q` で 269 passed（実機テス�
 - 実機ログ `game_87ff647746e6` で確認された「再生成文だけが不自然に短い／直前議論と接続しない」現象が tiered で減るか、公開本文の一字一句変更がないことを確認すること
 - timeout起因の即時圧縮（`retry_timeout_stage_events` / `retry_timeout_stage_share`）は原則とはしごと別建てで評価する。tiered では `retry_unexpected_id_loss_events` が常に 0（発言履歴を畳まない段階で core節・現在質問のIDが消えないこと）、light_compressed の削除IDが optional由のみ（`dropped_ids_safety_clean=true`）かを実機でも確認する
 
+ゲームID: 0689d43ddbf9
+ゲームID: b2cb8918a8fd
+ームID: b9991146484c
+ゲームID: cc9dffa91073
